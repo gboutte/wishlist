@@ -1,10 +1,12 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, DOCUMENT, inject, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { WishesService } from '../../../admin/services/wishes.service';
 import { Wish } from '../../../admin/model/wish.model';
 import { TuiLoader } from '@taiga-ui/core';
 import { Wishlist } from '../wishlist/wishlist';
 import { ConfigStore } from '../../../config/config.store';
-import { Subject, takeUntil } from 'rxjs';
+import { fromEvent, merge, Subject, takeUntil } from 'rxjs';
+import { filter, throttleTime } from 'rxjs/operators';
 
 @Component({
   selector: 'app-home-page',
@@ -19,6 +21,8 @@ import { Subject, takeUntil } from 'rxjs';
 export class HomePage implements OnInit ,OnDestroy{
   private wishesService: WishesService = inject(WishesService);
   private configStore: ConfigStore = inject(ConfigStore);
+  private document = inject(DOCUMENT);
+  private platformId = inject(PLATFORM_ID);
 
   wishes!: Wish[];
 
@@ -32,6 +36,32 @@ export class HomePage implements OnInit ,OnDestroy{
 
     this.loadWishes();
     this.subscribeConfigProject();
+    this.reloadWishesWhenPageIsShownAgain();
+  }
+
+  /**
+   * Browsers restore tabs (and the back/forward cache restores pages)
+   * without hitting the server, and a tab can stay open for days,
+   * so the list would stay as it was on the first visit.
+   * Reload it each time the page becomes visible or focused again.
+   */
+  reloadWishesWhenPageIsShownAgain() {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    const window = this.document.defaultView!;
+    merge(
+      fromEvent(this.document, 'visibilitychange').pipe(
+        filter(() => this.document.visibilityState === 'visible'),
+      ),
+      fromEvent<PageTransitionEvent>(window, 'pageshow').pipe(
+        filter((event) => event.persisted),
+      ),
+      fromEvent(window, 'focus'),
+    )
+      .pipe(throttleTime(5000))
+      .pipe(takeUntil(this.$destroy))
+      .subscribe(() => this.loadWishes());
   }
 
   loadWishes(){

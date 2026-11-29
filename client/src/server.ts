@@ -41,9 +41,16 @@ app.use(
 app.use((req, res, next) => {
   angularApp
     .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next(),
-    )
+    .then((response) => {
+      if (!response) {
+        return next();
+      }
+      // The rendered HTML embeds the wishlist data: never let a browser or
+      // proxy store it. `no-cache` is not enough: browsers still reuse the
+      // cached page on session restore and back/forward navigation.
+      res.setHeader('Cache-Control', 'no-store');
+      return writeResponseToNodeResponse(response, res);
+    })
     .catch(next);
 });
 
