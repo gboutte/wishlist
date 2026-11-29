@@ -46,8 +46,9 @@ app.use((req, res, next) => {
         return next();
       }
       // The rendered HTML embeds the wishlist data: never let a browser or
-      // proxy serve it without revalidating, otherwise visitors see an old list.
-      res.setHeader('Cache-Control', 'no-cache');
+      // proxy store it. `no-cache` is not enough: browsers still reuse the
+      // cached page on session restore and back/forward navigation.
+      res.setHeader('Cache-Control', 'no-store');
       return writeResponseToNodeResponse(response, res);
     })
     .catch(next);

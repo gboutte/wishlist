@@ -6,7 +6,7 @@ import { TuiLoader } from '@taiga-ui/core';
 import { Wishlist } from '../wishlist/wishlist';
 import { ConfigStore } from '../../../config/config.store';
 import { fromEvent, merge, Subject, takeUntil } from 'rxjs';
-import { filter } from 'rxjs/operators';
+import { filter, throttleTime } from 'rxjs/operators';
 
 @Component({
   selector: 'app-home-page',
@@ -40,9 +40,10 @@ export class HomePage implements OnInit ,OnDestroy{
   }
 
   /**
-   * Mobile browsers restore tabs (and the back/forward cache restores pages)
-   * without hitting the server, so the list would stay as it was on the first visit.
-   * Reload it each time the page becomes visible again.
+   * Browsers restore tabs (and the back/forward cache restores pages)
+   * without hitting the server, and a tab can stay open for days,
+   * so the list would stay as it was on the first visit.
+   * Reload it each time the page becomes visible or focused again.
    */
   reloadWishesWhenPageIsShownAgain() {
     if (!isPlatformBrowser(this.platformId)) {
@@ -56,7 +57,9 @@ export class HomePage implements OnInit ,OnDestroy{
       fromEvent<PageTransitionEvent>(window, 'pageshow').pipe(
         filter((event) => event.persisted),
       ),
+      fromEvent(window, 'focus'),
     )
+      .pipe(throttleTime(5000))
       .pipe(takeUntil(this.$destroy))
       .subscribe(() => this.loadWishes());
   }
