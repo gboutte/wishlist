@@ -41,9 +41,15 @@ app.use(
 app.use((req, res, next) => {
   angularApp
     .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next(),
-    )
+    .then((response) => {
+      if (!response) {
+        return next();
+      }
+      // The rendered HTML embeds the wishlist data: never let a browser or
+      // proxy serve it without revalidating, otherwise visitors see an old list.
+      res.setHeader('Cache-Control', 'no-cache');
+      return writeResponseToNodeResponse(response, res);
+    })
     .catch(next);
 });
 
